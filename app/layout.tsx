@@ -20,9 +20,14 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Abdul Majid — Full Stack Developer",
+  title: "ABDUL MAJID",
   description:
     "Full Stack Developer specialising in enterprise .NET backends & modern React frontends.",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export const viewport: Viewport = {
