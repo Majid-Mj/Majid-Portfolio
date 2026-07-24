@@ -1,171 +1,57 @@
-# Abdul Majid VP — Portfolio
+# Abdul Majid — Full Stack Developer Portfolio
 
-A professional portfolio website built with **Next.js 14**, **GSAP 3**, **Lenis smooth scroll**, and **Tailwind CSS**. Features premium dark-themed design with amber/gold accents, scroll-driven animations, and showcases two flagship enterprise projects.
+![Next.js 14](https://img.shields.io/badge/Next.js-14.2-black?style=for-the-badge&logo=next.js)
+![React 18](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css)
+![Vercel](https://img.shields.io/badge/Vercel-Deployment-000000?style=for-the-badge&logo=vercel)
 
----
+A state-of-the-art, high-performance developer portfolio built with **Next.js 14 (App Router)**, **TypeScript**, **Framer Motion**, **GSAP**, **Lenis Smooth Scroll**, and custom **HTML5 Canvas WebGL-inspired Silk Shader background animations**.
 
-## 🚀 Tech Stack
-
-| Technology | Purpose |
-|---|---|
-| **Next.js 14** (App Router) | Framework |
-| **React 18** | UI Library |
-| **TypeScript** | Type Safety |
-| **Tailwind CSS** | Styling |
-| **GSAP 3 + @gsap/react** | Animations & ScrollTrigger |
-| **Lenis** | Smooth Scroll |
-| **Framer Motion** | Secondary Animations |
-| **Lucide React** | Icons |
+Designed with modern dark aesthetics, responsive typography, 3D interactive tilt cards, and optimized for ultra-fast Vercel deployment.
 
 ---
 
-## 📁 Project Structure
+## ✨ Features
 
-```
-portfolio/
-├── app/
-│   ├── layout.tsx          # Root layout (fonts, metadata, Lenis)
-│   ├── page.tsx            # Home page
-│   ├── providers.tsx       # Lenis + GSAP ScrollTrigger provider
-│   ├── about/page.tsx
-│   └── work/page.tsx
-├── components/
-│   ├── Navbar.tsx          # Fixed navbar with scroll hide/show
-│   ├── Hero.tsx            # Hero with split text animation
-│   ├── About.tsx           # Bio + animated stats
-│   ├── Skills.tsx          # Infinite marquee ticker
-│   ├── Projects.tsx        # VeloSync + EBoost cards
-│   ├── Services.tsx        # 6 service cards with spotlight
-│   ├── Contact.tsx         # Contact form + social links
-│   ├── Footer.tsx          # Minimal footer
-│   └── ui/
-│       ├── Spotlight.tsx   # Mouse-tracking radial glow card
-│       ├── BeamBackground.tsx # 3D tilt card
-│       ├── Marquee.tsx     # Infinite scroll ticker
-│       ├── TextReveal.tsx  # CountUp animated numbers
-│       └── SplitText.tsx   # Letter-by-letter GSAP animation
-├── lib/
-│   ├── gsap-config.ts      # GSAP animation constants
-│   └── utils.ts            # cn() + utility functions
-├── styles/
-│   └── globals.css         # CSS variables, base styles
-└── tailwind.config.ts
-```
+- **⚡ High-Performance Dark Silk Canvas**: Custom 40 FPS hardware-accelerated animated silk background rendering on HTML5 canvas with zero CPU/GPU lag.
+- **✨ Shiny Shimmer Typography**: Dynamic light beam sweep animations for prominent serif hero branding ("ABDUL MAJID").
+- **📜 Smooth Scroll Timeline**: Interactive, physics-driven skills timeline with 3D focal blur and spring momentum (`stiffness: 40`, `damping: 20`).
+- **🎴 3D Interactive Project Showcase**: Dynamic 3D tilt project cards featuring live preview demos and tech stack tags.
+- **📱 Fully Responsive Mobile Layout**: Dedicated mobile-optimized layout with scaled typography and stacked control action buttons.
+- **🛡️ Pre-Hydration & Reload Protection**: Built-in pre-hydration scroll restoration reset (`history.scrollRestoration = 'manual'`) preventing page freeze or layout glitches on refresh.
+- **⚡ Vercel Optimized**: Configured with SWC `modularizeImports` for tree-shaken `lucide-react` icons and zero-config Vercel deployment (`vercel.json`).
 
 ---
 
-## ⚡ Quick Start
+## 🛠️ Tech Stack
 
-### Prerequisites
-- Node.js 18+
-- npm or yarn
+- **Framework**: [Next.js 14](https://nextjs.org/) (App Router)
+- **Language**: [TypeScript](https://www.typescriptlang.org/)
+- **Styling**: Vanilla CSS Modules, CSS Tokens, [Tailwind CSS](https://tailwindcss.com/)
+- **Animations**: [Framer Motion](https://www.framer.com/motion/), [GSAP 3](https://greensock.com/gsap/)
+- **Smooth Scroll**: [Lenis](https://lenis.darkroom.engineering/)
+- **Icons**: [Lucide React](https://lucide.dev/)
+- **Deployment**: [Vercel](https://vercel.com/)
 
-### Installation
+---
 
+## 🚀 Quick Start
+
+### 1. Clone Repository & Install Dependencies
 ```bash
-# 1. Clone the repo
-git clone https://github.com/yourusername/portfolio.git
-cd portfolio
-
-# 2. Install dependencies
+git clone https://github.com/Majid-Mj/Majid-Portfolio.git
+cd Majid-Portfolio
 npm install
+```
 
-# 3. Run development server
+### 2. Run Development Server
+```bash
 npm run dev
 ```
-
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
----
-
-## 🔧 Configuration
-
-### Environment Variables
-Create a `.env.local` file for any sensitive config:
-
-```env
-# Optional: Email service (Resend/Formspree)
-NEXT_PUBLIC_SITE_URL=https://abdulmajid.dev
-RESEND_API_KEY=your_resend_api_key
-```
-
-### Personalization
-Update your personal data in:
-- **`components/Navbar.tsx`** — Nav links
-- **`components/Hero.tsx`** — Name, subtitle, tech pills
-- **`components/About.tsx`** — Bio, stats, skills
-- **`components/Projects.tsx`** — Project details, GitHub links
-- **`components/Contact.tsx`** — Email, phone, social links
-- **`components/Footer.tsx`** — Contact info, social links
-- **`app/layout.tsx`** — SEO metadata, OG tags
-
-### Update Social Links
-Search for `href: "#"` in `components/Contact.tsx` and `components/Footer.tsx` and replace with your actual URLs.
-
-### Add Project Screenshots
-Place actual screenshots in `public/projects/`:
-- `public/projects/velosync.png`
-- `public/projects/eboost.png`
-
-Then update `components/Projects.tsx` to use `<Image>` instead of the placeholder div.
-
----
-
-## 🎨 Design Tokens
-
-| Token | Value |
-|---|---|
-| Background | `#1b2028` |
-| Accent/Gold | `#b8860b` |
-| Text Primary | `#ffffff` |
-| Text Secondary | `#999999` |
-| Border | `#333333` |
-| Radius | `8px` |
-
----
-
-## 🚢 Deployment (Vercel)
-
-### One-click Deploy
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new)
-
-### Manual Deploy
-
-```bash
-# 1. Install Vercel CLI
-npm i -g vercel
-
-# 2. Deploy
-vercel
-
-# 3. Deploy to production
-vercel --prod
-```
-
-### Vercel Configuration
-The project is optimized for Vercel out of the box:
-- Next.js App Router
-- Image optimization enabled
-- Edge caching
-- Automatic HTTPS
-
----
-
-## 📱 Sections
-
-| Section | ID | Description |
-|---|---|---|
-| Hero | `#home` | Full-screen with split text animation |
-| Skills | `#skills` | Infinite marquee ticker |
-| Projects | `#work` | VeloSync & EBoost cards |
-| About | `#about` | Bio + animated stat counters |
-| Services | `#services` | 6 spotlight-hover service cards |
-| Contact | `#contact` | Form + contact info |
-
----
-
-## 🛠️ Building for Production
-
+### 3. Production Build & Test
 ```bash
 npm run build
 npm run start
@@ -173,6 +59,18 @@ npm run start
 
 ---
 
+## 🌐 Deploy to Vercel
+
+### Push to GitHub & Deploy:
+```bash
+git add .
+git commit -m "Deploying portfolio to Vercel"
+git push origin main
+```
+Import the repository on the [Vercel Dashboard](https://vercel.com/new) for instant global edge deployment.
+
+---
+
 ## 📄 License
 
-MIT © Abdul Majid VP
+MIT License © [Abdul Majid](https://github.com/Majid-Mj)

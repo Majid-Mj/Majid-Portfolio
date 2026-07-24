@@ -1,0 +1,9 @@
+.shuffle-container {
+  overflow: hidden;
+  user-select: none;
+}
+
+.shuffle-char {
+  will-change: transform, opacity;
+  display: inline-block;
+}

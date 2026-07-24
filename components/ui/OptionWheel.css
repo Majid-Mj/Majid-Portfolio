@@ -1,0 +1,91 @@
+.option-wheel {
+  --ow-text-color: rgba(255, 255, 255, 0.45);
+  --ow-active-color: #ffffff;
+  --ow-font-size: 1.2rem;
+  --ow-inset: 20px;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+
+.option-wheel--dragging {
+  cursor: grabbing;
+}
+
+.option-wheel__item {
+  position: absolute;
+  top: 50%;
+  left: var(--ow-inset);
+  white-space: nowrap;
+  font-size: var(--ow-font-size);
+  line-height: 1;
+  font-weight: 400;
+  transform-origin: left center;
+  cursor: pointer;
+  will-change: transform, opacity, filter;
+  color: var(--ow-text-color);
+  transition: color 0.2s ease;
+}
+
+.option-wheel--right .option-wheel__item {
+  left: auto;
+  right: var(--ow-inset);
+  transform-origin: right center;
+}
+
+.option-wheel__item--selected {
+  color: var(--ow-active-color);
+  font-weight: 700;
+  opacity: 1 !important;
+  filter: blur(0px) !important;
+}
+
+.option-wheel__item--selected .skill-num {
+  color: #ffffff !important;
+  font-size: 1.25rem !important;
+}
+
+.option-wheel__item--selected .skill-icon {
+  color: #ffffff !important;
+  transform: scale(1.3) !important;
+}
+
+.option-wheel__item--selected .skill-name {
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  font-size: clamp(3.2rem, 6.8vw, 4.2rem) !important;
+  letter-spacing: -0.02em !important;
+}
+
+/* ── Inactive Skill State ── */
+.skill-num {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.4);
+  transition: all 0.2s ease;
+}
+
+.skill-icon {
+  color: rgba(255, 255, 255, 0.4);
+  transform: scale(1.0);
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skill-name {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(1.3rem, 4.2vw, 1.7rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 0em;
+  transition: all 0.2s ease;
+}

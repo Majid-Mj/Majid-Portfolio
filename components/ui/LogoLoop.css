@@ -1,0 +1,60 @@
+.logoloop {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  --logoloop-gap: 36px;
+  background: transparent !important;
+  user-select: none;
+  pointer-events: auto;
+}
+
+.logoloop::before,
+.logoloop::after {
+  display: none !important;
+}
+
+@keyframes logoloopMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.logoloop__track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: logoloopMarquee 22s linear infinite;
+}
+
+.logoloop__list {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.logoloop__item {
+  flex: 0 0 auto;
+  margin-right: var(--logoloop-gap);
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: clamp(1.1rem, 1.7vw, 1.45rem);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.95);
+  transition: color 0.25s ease;
+  white-space: nowrap;
+}
+
+.logoloop__item:hover {
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+}
