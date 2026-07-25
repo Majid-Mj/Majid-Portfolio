@@ -205,7 +205,7 @@ export const HeroName = () => {
         <div className="hero-right-controls">
           {/* Download Resume Button */}
           <motion.a
-            href="/MAJID%20RESUME%201-2.pdf"
+            href="/MAJID%20RESUME%201-3.pdf"
             download="Abdul_Majid_Resume.pdf"
             className="resume-btn"
             whileHover={{ scale: 1.05 }}
