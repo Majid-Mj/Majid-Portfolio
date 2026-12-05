@@ -31,10 +31,6 @@ const ScrambledWord: React.FC<ScrambledWordProps> = ({
 
   const startScramble = useCallback(() => {
     if (isAnimatingRef.current) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDisplayWord(word);
-      return;
-    }
     isAnimatingRef.current = true;
 
     let frameId: number;

@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight, MoveHorizontal } from "lucide-react";
-import Image from "next/image";
+import gsap from "gsap";
 
 interface Project {
   id: number;
@@ -131,15 +131,15 @@ const BookCardCover = ({
           WebkitBackfaceVisibility: "hidden",
         }}
       >
-        {/* next/image serves resized AVIF/WebP instead of the ~1MB source PNGs */}
-        <Image
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           src={src}
           alt={alt}
-          fill
-          sizes="(max-width: 414px) 70vw, 290px"
-          quality={80}
-          draggable={false}
+          loading="lazy"
+          decoding="async"
           style={{
+            width: "100%",
+            height: "100%",
             objectFit: "cover",
             display: "block",
             pointerEvents: "none",
@@ -167,13 +167,10 @@ export const ProjectsSection = () => {
 
   const ringRef = useRef<HTMLDivElement>(null);
 
-  // On-demand interpolation loop: runs only while the ring is moving and
-  // stops itself once it settles. Call wake() on any interaction.
-  const animFrameRef = useRef<number | null>(null);
-  const wakeRef = useRef<() => void>(() => {});
-  const wake = () => wakeRef.current();
-
+  // High-performance 60fps / 120fps butter-smooth interpolation loop
   useEffect(() => {
+    let animFrame: number;
+
     const loop = () => {
       // Linear interpolation to target rotation
       if (!isDraggingRef.current) {
@@ -198,36 +195,11 @@ export const ProjectsSection = () => {
         ringRef.current.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current}deg)`;
       }
 
-      const settled =
-        !isDraggingRef.current &&
-        Math.abs(velocityRef.current) < 0.001 &&
-        Math.abs(targetRotationRef.current - rotationRef.current) < 0.001;
-
-      if (settled) {
-        velocityRef.current = 0;
-        rotationRef.current = targetRotationRef.current;
-        if (ringRef.current) {
-          ringRef.current.style.transform = `rotate3d(0, 0, 1, ${rotationRef.current}deg)`;
-        }
-        animFrameRef.current = null;
-        return;
-      }
-
-      animFrameRef.current = requestAnimationFrame(loop);
+      animFrame = requestAnimationFrame(loop);
     };
 
-    wakeRef.current = () => {
-      if (animFrameRef.current === null) {
-        animFrameRef.current = requestAnimationFrame(loop);
-      }
-    };
-
-    wakeRef.current(); // render initial position once
-    return () => {
-      if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
-      wakeRef.current = () => {};
-    };
+    animFrame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(animFrame);
   }, []);
 
   // Mouse Wheel Scroll Handler (Smooth horizontal wheel spinning)
@@ -236,7 +208,6 @@ export const ProjectsSection = () => {
       e.preventDefault();
       const delta = (e.deltaX / 100) * 6;
       targetRotationRef.current -= delta;
-      wake();
     }
   };
 
@@ -249,7 +220,6 @@ export const ProjectsSection = () => {
     startRotationRef.current = targetRotationRef.current;
     dragDistanceRef.current = 0;
     velocityRef.current = 0;
-    wake();
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -275,18 +245,27 @@ export const ProjectsSection = () => {
 
   const handlePointerUp = () => {
     isDraggingRef.current = false;
-    wake(); // let inertia play out, then the loop stops itself
   };
 
-  const slideBy = (step: number) => {
-    // The loop's lerp eases the ring to the new target; no tween library needed.
-    targetRotationRef.current += step;
+  const slideLeft = () => {
+    const nextTarget = targetRotationRef.current + ANGLE_STEP;
+    gsap.to(targetRotationRef, {
+      current: nextTarget,
+      duration: 0.5,
+      ease: "power2.out",
+    });
     velocityRef.current = 0;
-    wake();
   };
 
-  const slideLeft = () => slideBy(ANGLE_STEP);
-  const slideRight = () => slideBy(-ANGLE_STEP);
+  const slideRight = () => {
+    const nextTarget = targetRotationRef.current - ANGLE_STEP;
+    gsap.to(targetRotationRef, {
+      current: nextTarget,
+      duration: 0.5,
+      ease: "power2.out",
+    });
+    velocityRef.current = 0;
+  };
 
   const centerIndexOffset = Math.floor(SLOTS.length / 2);
 

@@ -2,19 +2,9 @@
 
 import React, { useEffect, useRef } from 'react';
 
-/**
- * Animated "silk" background.
- *
- * Visual output is identical to the original implementation (same canvas
- * resolution, 2x2 pixel blocks, 40fps, on-canvas vignette, 12px CSS blur).
- * Only optimisations that do not change a single pixel are applied:
- * - ImageData is allocated once per resize instead of every frame.
- * - The per-block noise is precomputed once per resize (it never changes).
- * - The linear-gradient fill is gone: putImageData overwrote every pixel of it anyway.
- * - The rAF loop stops entirely while the tab is hidden instead of spinning.
- */
 export const SilkBackground = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationRef = useRef<number>();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -28,6 +18,16 @@ export const SilkBackground = () => {
     const scale = 2;
     const noiseIntensity = 0.8;
 
+    // High performance resolution downscaling (renders 10x faster for 0 CPU lag)
+    const resizeCanvas = () => {
+      canvas.width = Math.max(320, Math.floor(window.innerWidth / 2.5));
+      canvas.height = Math.max(180, Math.floor(window.innerHeight / 2.5));
+    };
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // Simple noise function
     const noise = (x: number, y: number) => {
       const G = 2.71828;
       const rx = G * Math.sin(G * x);
@@ -35,114 +35,104 @@ export const SilkBackground = () => {
       return (rx * ry * (1 + x)) % 1;
     };
 
-    let width = 0;
-    let height = 0;
-    let imageData: ImageData;
-    let noiseTerm: Float64Array; // (rnd / 15) * noiseIntensity for each 2x2 block
-    let blocksY = 0;
-
-    const resizeCanvas = () => {
-      canvas.width = Math.max(320, Math.floor(window.innerWidth / 2.5));
-      canvas.height = Math.max(180, Math.floor(window.innerHeight / 2.5));
-      width = canvas.width;
-      height = canvas.height;
-      imageData = ctx.createImageData(width, height);
-
-      const blocksX = Math.ceil(width / 2);
-      blocksY = Math.ceil(height / 2);
-      noiseTerm = new Float64Array(blocksX * blocksY);
-      for (let bx = 0; bx < blocksX; bx++) {
-        for (let by = 0; by < blocksY; by++) {
-          noiseTerm[bx * blocksY + by] = (noise(bx * 2, by * 2) / 15.0) * noiseIntensity;
-        }
-      }
-    };
-
-    resizeCanvas();
-
-    const draw = () => {
-      const data = imageData.data;
-      const tOffset = speed * time;
-
-      // Pixel stride of 2, filling 2x2 blocks (same as original)
-      for (let x = 0, bx = 0; x < width; x += 2, bx++) {
-        const tex_x = (x / width) * scale;
-        const sinX = 0.03 * Math.sin(8.0 * tex_x - tOffset);
-        for (let y = 0, by = 0; y < height; y += 2, by++) {
-          const v = (y / height) * scale;
-          const tex_y = v + sinX;
-
-          const pattern = 0.6 + 0.4 * Math.sin(
-            5.0 * (tex_x + tex_y +
-              Math.cos(3.0 * tex_x + 5.0 * tex_y) +
-              0.02 * tOffset) +
-            Math.sin(20.0 * (tex_x + tex_y - 0.1 * tOffset))
-          );
-
-          const intensity = Math.max(0, pattern - noiseTerm[bx * blocksY + by]);
-
-          const r = Math.floor(95 * intensity);
-          const g = Math.floor(90 * intensity);
-          const b = Math.floor(102 * intensity);
-
-          for (let dy = 0; dy < 2 && y + dy < height; dy++) {
-            let index = ((y + dy) * width + x) * 4;
-            for (let dx = 0; dx < 2 && x + dx < width; dx++, index += 4) {
-              data[index] = r;
-              data[index + 1] = g;
-              data[index + 2] = b;
-              data[index + 3] = 255;
-            }
-          }
-        }
-      }
-
-      ctx.putImageData(imageData, 0, 0);
-
-      // Subtle overlay for depth (drawn on the canvas, under the CSS blur, as before)
-      const overlayGradient = ctx.createRadialGradient(
-        width / 2, height / 2, 0,
-        width / 2, height / 2, Math.max(width, height) / 2
-      );
-      overlayGradient.addColorStop(0, 'rgba(0, 0, 0, 0.15)');
-      overlayGradient.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
-      ctx.fillStyle = overlayGradient;
-      ctx.fillRect(0, 0, width, height);
-
-      time += 1;
-    };
-
-    let rafId: number | null = null;
     let lastFrameTime = performance.now();
-    const fpsLimit = 40;
+    const fpsLimit = 40; // Target 40 FPS cap for 0% CPU strain
     const frameInterval = 1000 / fpsLimit;
 
     const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
+      // Pause animation calculation if browser tab is inactive
+      if (document.hidden) {
+        animationRef.current = requestAnimationFrame(animate);
+        return;
+      }
+
       const elapsed = now - lastFrameTime;
+
       if (elapsed > frameInterval) {
         lastFrameTime = now - (elapsed % frameInterval);
-        draw();
+
+        const { width, height } = canvas;
+
+        // Create gradient background
+        const gradient = ctx.createLinearGradient(0, 0, width, height);
+        gradient.addColorStop(0, '#151417');
+        gradient.addColorStop(0.5, '#201e22');
+        gradient.addColorStop(1, '#151417');
+
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+
+        // Create silk-like pattern
+        const imageData = ctx.createImageData(width, height);
+        const data = imageData.data;
+
+        // Pixel Stride: Step by 2 pixels for maximum performance
+        for (let x = 0; x < width; x += 2) {
+          for (let y = 0; y < height; y += 2) {
+            const u = (x / width) * scale;
+            const v = (y / height) * scale;
+
+            const tOffset = speed * time;
+            const tex_x = u;
+            const tex_y = v + 0.03 * Math.sin(8.0 * tex_x - tOffset);
+
+            const pattern = 0.6 + 0.4 * Math.sin(
+              5.0 * (tex_x + tex_y +
+                Math.cos(3.0 * tex_x + 5.0 * tex_y) +
+                0.02 * tOffset) +
+              Math.sin(20.0 * (tex_x + tex_y - 0.1 * tOffset))
+            );
+
+            const rnd = noise(x, y);
+            const intensity = Math.max(0, pattern - (rnd / 15.0) * noiseIntensity);
+
+            // Balanced subtle dark purple-gray silk palette
+            const r = Math.floor(95 * intensity);
+            const g = Math.floor(90 * intensity);
+            const b = Math.floor(102 * intensity);
+            const a = 255;
+
+            // Fill 2x2 pixel block
+            for (let dy = 0; dy < 2 && y + dy < height; dy++) {
+              for (let dx = 0; dx < 2 && x + dx < width; dx++) {
+                const index = ((y + dy) * width + (x + dx)) * 4;
+                if (index < data.length) {
+                  data[index] = r;
+                  data[index + 1] = g;
+                  data[index + 2] = b;
+                  data[index + 3] = a;
+                }
+              }
+            }
+          }
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+
+        // Add subtle overlay for depth
+        const overlayGradient = ctx.createRadialGradient(
+          width / 2, height / 2, 0,
+          width / 2, height / 2, Math.max(width, height) / 2
+        );
+        overlayGradient.addColorStop(0, 'rgba(0, 0, 0, 0.15)');
+        overlayGradient.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+
+        ctx.fillStyle = overlayGradient;
+        ctx.fillRect(0, 0, width, height);
+
+        time += 1;
       }
+
+      animationRef.current = requestAnimationFrame(animate);
     };
 
-    const start = () => {
-      if (rafId === null) rafId = requestAnimationFrame(animate);
-    };
-    const stop = () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = null;
-    };
-    const onVisibility = () => (document.hidden ? stop() : start());
-
-    window.addEventListener('resize', resizeCanvas);
-    document.addEventListener('visibilitychange', onVisibility);
-    if (!document.hidden) start();
+    animationRef.current = requestAnimationFrame(animate);
 
     return () => {
-      stop();
       window.removeEventListener('resize', resizeCanvas);
-      document.removeEventListener('visibilitychange', onVisibility);
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
     };
   }, []);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState, useEffect } from "react";
-import { motion, useScroll, useTransform, useMotionValue } from "framer-motion";
+import { motion, useScroll, useTransform, useSpring } from "framer-motion";
 import {
   Cpu,
   Code2,
@@ -93,56 +93,30 @@ export const SkillsTimeline = () => {
     offset: ["start start", "end end"],
   });
 
-  // The list is driven directly by scroll progress. Lenis already smooths the
-  // page scroll, so an extra useSpring here made the list lag behind and feel
-  // rubbery instead of moving 1:1 with the page.
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 26,
+    mass: 0.2,
+    restDelta: 0.0001,
+  });
+
   const totalItems = ALL_SKILLS.length;
-
-  // Centre offset = half the visible list height minus half a row, measured so
-  // it is correct on both desktop (460px) and mobile (380px) layouts.
-  const listContainerRef = useRef<HTMLDivElement>(null);
-  const listCenter = useMotionValue(460 / 2 - ROW_HEIGHT / 2);
-  useEffect(() => {
-    const el = listContainerRef.current;
-    if (!el) return;
-    const update = () => listCenter.set(el.clientHeight / 2 - ROW_HEIGHT / 2);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [listCenter]);
-
   const listY = useTransform(
-    [scrollYProgress, listCenter],
-    ([p, c]: number[]) => c - p * (totalItems - 1) * ROW_HEIGHT
+    smoothProgress,
+    [0, 1],
+    [194, -(totalItems - 1) * ROW_HEIGHT + 194]
   );
 
-  // Active row = the row currently under the centre notch (row i is centred at
-  // progress i / (N - 1)). Only touch React state when it actually changes.
-  const activeIndexRef = useRef(0);
   useEffect(() => {
-    const unsubscribe = scrollYProgress.on("change", (latest) => {
-      const idx = Math.max(0, Math.min(Math.round(latest * (totalItems - 1)), totalItems - 1));
-      if (idx !== activeIndexRef.current) {
-        activeIndexRef.current = idx;
-        setActiveIndex(idx);
-      }
+    const unsubscribe = smoothProgress.on("change", (latest) => {
+      const idx = Math.min(
+        Math.floor(latest * totalItems),
+        totalItems - 1
+      );
+      setActiveIndex(Math.max(0, idx));
     });
     return () => unsubscribe();
-  }, [scrollYProgress, totalItems]);
-
-  // Clicking a row scrolls the page to that row's position, via Lenis when it is
-  // running (native smooth scroll fights Lenis' own animation).
-  const scrollToIndex = (index: number) => {
-    const el = containerRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const target =
-      window.scrollY + rect.top + (index / (totalItems - 1)) * (rect.height - window.innerHeight);
-    const lenis = (window as any).lenis;
-    if (lenis) lenis.scrollTo(target, { duration: 1 });
-    else window.scrollTo({ top: target, behavior: "smooth" });
-  };
+  }, [smoothProgress, totalItems]);
 
   const activeSkill = ALL_SKILLS[activeIndex] || ALL_SKILLS[0];
   const activeCategory = CATEGORIES[activeSkill.catIndex] || CATEGORIES[0];
@@ -191,8 +165,7 @@ export const SkillsTimeline = () => {
           height: ${ROW_HEIGHT}px;
           padding-left: 1.2rem;
           cursor: pointer;
-          /* No CSS transition here: framer-motion animates opacity/scale on
-             this element, and a competing "transition: all" made it stutter. */
+          transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
           user-select: none;
         }
 
@@ -249,8 +222,8 @@ export const SkillsTimeline = () => {
             <div>
               <motion.h2
                 key={`cat-title-${activeCategory.name}`}
-                initial={{ opacity: 0, y: -12 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: -12, filter: "blur(6px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 className="skills-category-header"
               >
@@ -324,7 +297,6 @@ export const SkillsTimeline = () => {
 
             {/* ──────────────── RIGHT: Rolling Skill List ───────────── */}
             <div
-              ref={listContainerRef}
               className="skills-list-container"
               style={{
                 height: "460px",
@@ -336,7 +308,7 @@ export const SkillsTimeline = () => {
                   "linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%)",
               }}
             >
-              <motion.div style={{ y: listY, willChange: "transform" }}>
+              <motion.div style={{ y: listY }}>
                 {ALL_SKILLS.map((skill, index) => {
                   const isActive = index === activeIndex;
 
@@ -344,12 +316,19 @@ export const SkillsTimeline = () => {
                     <motion.div
                       key={skill.id}
                       className="skill-item-row"
-                      onClick={() => scrollToIndex(index)}
+                      onClick={() => {
+                        const targetProgress = index / (totalItems - 1);
+                        if (containerRef.current) {
+                          const rect = containerRef.current.getBoundingClientRect();
+                          const scrollTop =
+                            window.scrollY + rect.top + targetProgress * (rect.height - window.innerHeight);
+                          window.scrollTo({ top: scrollTop, behavior: "smooth" });
+                        }
+                      }}
                       animate={{
                         opacity: isActive ? 1 : Math.max(0.12, 0.45 - Math.abs(index - activeIndex) * 0.12),
                         scale: isActive ? 1.05 : 0.94,
-                        // (blur filter removed: animating blur() on 26 rows forced costly repaints;
-                        // the opacity falloff above already de-emphasises distant rows)
+                        filter: isActive ? "blur(0px)" : `blur(${Math.min(2, Math.abs(index - activeIndex) * 0.5)}px)`,
                       }}
                       transition={{ duration: 0.25, ease: "easeOut" }}
                     >
@@ -390,8 +369,7 @@ export const SkillsTimeline = () => {
                           fontWeight: isActive ? 800 : 500,
                           color: isActive ? "#ffffff" : "rgba(255,255,255,0.48)",
                           letterSpacing: "0.05em",
-                          // colour only: animating font-size forced a layout every frame
-                          transition: "color 0.25s ease",
+                          transition: "all 0.25s ease",
                         }}
                       >
                         {skill.name}
