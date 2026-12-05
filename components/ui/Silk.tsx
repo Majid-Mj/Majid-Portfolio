@@ -2,137 +2,131 @@
 
 import React, { useEffect, useRef } from 'react';
 
+/**
+ * Animated "silk" background.
+ *
+ * Performance notes:
+ * - The pattern is very low-frequency, so it is rendered into a tiny canvas
+ *   (1/6 of the viewport per axis) and upscaled by the browser's bilinear
+ *   filtering. That alone is ~36x fewer pixels than full resolution and
+ *   replaces the expensive full-screen CSS `blur()` that was re-applied every frame.
+ * - ImageData and the per-pixel noise are allocated once per resize, not per frame.
+ * - The static radial vignette is plain CSS instead of being redrawn each frame.
+ * - The loop stops completely while the tab is hidden, and draws a single
+ *   still frame when the user prefers reduced motion.
+ */
+
+const DOWNSCALE = 6;
+const FPS = 30;
+const FRAME_MS = 1000 / FPS;
+const TIME_PER_MS = 0.04; // matches the original 1 tick per frame at 40fps
+const SPEED = 0.02;
+const SCALE = 2;
+const NOISE_INTENSITY = 0.8;
+
+const noise = (x: number, y: number) => {
+  const G = 2.71828;
+  const rx = G * Math.sin(G * x);
+  const ry = G * Math.sin(G * y);
+  return (rx * ry * (1 + x)) % 1;
+};
+
 export const SilkBackground = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number>();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    let time = 0;
-    const speed = 0.02;
-    const scale = 2;
-    const noiseIntensity = 0.8;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // High performance resolution downscaling (renders 10x faster for 0 CPU lag)
-    const resizeCanvas = () => {
-      canvas.width = Math.max(320, Math.floor(window.innerWidth / 2.5));
-      canvas.height = Math.max(180, Math.floor(window.innerHeight / 2.5));
-    };
+    let width = 0;
+    let height = 0;
+    let imageData: ImageData;
+    let noiseTerm: Float32Array; // precomputed (rnd / 15) * intensity per pixel
 
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
-
-    // Simple noise function
-    const noise = (x: number, y: number) => {
-      const G = 2.71828;
-      const rx = G * Math.sin(G * x);
-      const ry = G * Math.sin(G * y);
-      return (rx * ry * (1 + x)) % 1;
-    };
-
-    let lastFrameTime = performance.now();
-    const fpsLimit = 40; // Target 40 FPS cap for 0% CPU strain
-    const frameInterval = 1000 / fpsLimit;
-
-    const animate = (now: number) => {
-      // Pause animation calculation if browser tab is inactive
-      if (document.hidden) {
-        animationRef.current = requestAnimationFrame(animate);
-        return;
-      }
-
-      const elapsed = now - lastFrameTime;
-
-      if (elapsed > frameInterval) {
-        lastFrameTime = now - (elapsed % frameInterval);
-
-        const { width, height } = canvas;
-
-        // Create gradient background
-        const gradient = ctx.createLinearGradient(0, 0, width, height);
-        gradient.addColorStop(0, '#151417');
-        gradient.addColorStop(0.5, '#201e22');
-        gradient.addColorStop(1, '#151417');
-
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, width, height);
-
-        // Create silk-like pattern
-        const imageData = ctx.createImageData(width, height);
-        const data = imageData.data;
-
-        // Pixel Stride: Step by 2 pixels for maximum performance
-        for (let x = 0; x < width; x += 2) {
-          for (let y = 0; y < height; y += 2) {
-            const u = (x / width) * scale;
-            const v = (y / height) * scale;
-
-            const tOffset = speed * time;
-            const tex_x = u;
-            const tex_y = v + 0.03 * Math.sin(8.0 * tex_x - tOffset);
-
-            const pattern = 0.6 + 0.4 * Math.sin(
-              5.0 * (tex_x + tex_y +
-                Math.cos(3.0 * tex_x + 5.0 * tex_y) +
-                0.02 * tOffset) +
-              Math.sin(20.0 * (tex_x + tex_y - 0.1 * tOffset))
-            );
-
-            const rnd = noise(x, y);
-            const intensity = Math.max(0, pattern - (rnd / 15.0) * noiseIntensity);
-
-            // Balanced subtle dark purple-gray silk palette
-            const r = Math.floor(95 * intensity);
-            const g = Math.floor(90 * intensity);
-            const b = Math.floor(102 * intensity);
-            const a = 255;
-
-            // Fill 2x2 pixel block
-            for (let dy = 0; dy < 2 && y + dy < height; dy++) {
-              for (let dx = 0; dx < 2 && x + dx < width; dx++) {
-                const index = ((y + dy) * width + (x + dx)) * 4;
-                if (index < data.length) {
-                  data[index] = r;
-                  data[index + 1] = g;
-                  data[index + 2] = b;
-                  data[index + 3] = a;
-                }
-              }
-            }
-          }
+    const resize = () => {
+      width = Math.max(64, Math.ceil(window.innerWidth / DOWNSCALE));
+      height = Math.max(36, Math.ceil(window.innerHeight / DOWNSCALE));
+      canvas.width = width;
+      canvas.height = height;
+      imageData = ctx.createImageData(width, height);
+      noiseTerm = new Float32Array(width * height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          // Sample noise on the original canvas' coordinate grid so the grain looks the same.
+          noiseTerm[y * width + x] =
+            (noise(x * DOWNSCALE / 2.5, y * DOWNSCALE / 2.5) / 15) * NOISE_INTENSITY;
         }
-
-        ctx.putImageData(imageData, 0, 0);
-
-        // Add subtle overlay for depth
-        const overlayGradient = ctx.createRadialGradient(
-          width / 2, height / 2, 0,
-          width / 2, height / 2, Math.max(width, height) / 2
-        );
-        overlayGradient.addColorStop(0, 'rgba(0, 0, 0, 0.15)');
-        overlayGradient.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
-
-        ctx.fillStyle = overlayGradient;
-        ctx.fillRect(0, 0, width, height);
-
-        time += 1;
       }
-
-      animationRef.current = requestAnimationFrame(animate);
     };
 
-    animationRef.current = requestAnimationFrame(animate);
+    const draw = (time: number) => {
+      const data = imageData.data;
+      const t = SPEED * time;
+      let i = 0;
+      for (let y = 0; y < height; y++) {
+        const v = (y / height) * SCALE;
+        for (let x = 0; x < width; x++) {
+          const u = (x / width) * SCALE;
+          const ty = v + 0.03 * Math.sin(8.0 * u - t);
+          const pattern =
+            0.6 +
+            0.4 *
+              Math.sin(
+                5.0 * (u + ty + Math.cos(3.0 * u + 5.0 * ty) + 0.02 * t) +
+                  Math.sin(20.0 * (u + ty - 0.1 * t))
+              );
+          const intensity = Math.max(0, pattern - noiseTerm[y * width + x]);
+          const p = i * 4;
+          data[p] = 95 * intensity;
+          data[p + 1] = 90 * intensity;
+          data[p + 2] = 102 * intensity;
+          data[p + 3] = 255;
+          i++;
+        }
+      }
+      ctx.putImageData(imageData, 0, 0);
+    };
+
+    resize();
+
+    let rafId: number | null = null;
+    let last = 0;
+    const start = performance.now();
+
+    const frame = (now: number) => {
+      rafId = requestAnimationFrame(frame);
+      if (now - last < FRAME_MS) return;
+      last = now;
+      draw((now - start) * TIME_PER_MS);
+    };
+
+    const startLoop = () => {
+      if (rafId === null && !reduceMotion) rafId = requestAnimationFrame(frame);
+    };
+    const stopLoop = () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+    };
+
+    const onResize = () => {
+      resize();
+      draw((performance.now() - start) * TIME_PER_MS);
+    };
+    const onVisibility = () => (document.hidden ? stopLoop() : startLoop());
+
+    draw(0);
+    startLoop();
+    window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      window.removeEventListener('resize', resizeCanvas);
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
+      stopLoop();
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 
@@ -149,7 +143,7 @@ export const SilkBackground = () => {
         pointerEvents: 'none',
       }}
     >
-      {/* GPU Upscaled & Hardware Blurred Silk Canvas */}
+      {/* Low-res canvas, smoothly upscaled by the browser */}
       <canvas
         ref={canvasRef}
         style={{
@@ -158,9 +152,18 @@ export const SilkBackground = () => {
           width: '100%',
           height: '100%',
           zIndex: 0,
-          filter: 'blur(12px)',
-          transform: 'scale(1.05) translateZ(0)',
-          willChange: 'transform',
+        }}
+      />
+
+      {/* Radial vignette (was redrawn on the canvas every frame) */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 1,
+          background:
+            'radial-gradient(circle farthest-side at center, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.5) 100%)',
+          pointerEvents: 'none',
         }}
       />
 
@@ -169,7 +172,7 @@ export const SilkBackground = () => {
         style={{
           position: 'absolute',
           inset: 0,
-          zIndex: 1,
+          zIndex: 2,
           background:
             'linear-gradient(to bottom, rgba(0,0,0,0.35), transparent 50%, rgba(0,0,0,0.55))',
           pointerEvents: 'none',

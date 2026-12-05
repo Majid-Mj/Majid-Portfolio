@@ -15,12 +15,14 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       touchMultiplier: 1.5,
     });
 
+    // Track the latest frame id so cleanup cancels the live loop, not just the first frame.
+    let rafId = 0;
     function raf(time: number) {
       lenis.raf(time);
-      requestAnimationFrame(raf);
+      rafId = requestAnimationFrame(raf);
     }
 
-    const rafId = requestAnimationFrame(raf);
+    rafId = requestAnimationFrame(raf);
 
     (window as any).lenis = lenis;
 
