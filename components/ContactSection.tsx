@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, animate, stagger } from "framer-motion";
 import { ArrowUpRight, Check, Loader2 } from "lucide-react";
-import gsap from "gsap";
 import emailjs from "@emailjs/browser";
 
 export const ContactSection = () => {
@@ -18,24 +17,20 @@ export const ContactSection = () => {
   const [error, setError] = useState("");
 
   // Portal animation for buttons on hover
-  const handleButtonHover = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const letters = e.currentTarget.querySelectorAll(".portal-letter");
-    if (letters.length === 0 || gsap.isTweening(letters[0])) return;
+  const handleButtonHover = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const button = e.currentTarget;
+    const letters = Array.from(button.querySelectorAll<HTMLElement>(".portal-letter"));
+    if (letters.length === 0 || button.dataset.portalAnimating) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    gsap.timeline()
-      .to(letters, {
-        y: "-110%",
-        duration: 0.18,
-        stagger: 0.02,
-        ease: "power2.in",
-      })
-      .set(letters, { y: "110%" })
-      .to(letters, {
-        y: "0%",
-        duration: 0.22,
-        stagger: 0.02,
-        ease: "power2.out",
-      });
+    button.dataset.portalAnimating = "1";
+    try {
+      // Letters slide up and out, then re-enter from below.
+      await animate(letters, { y: ["0%", "-110%"] }, { duration: 0.18, delay: stagger(0.02), ease: "easeIn" });
+      await animate(letters, { y: ["110%", "0%"] }, { duration: 0.22, delay: stagger(0.02), ease: "easeOut" });
+    } finally {
+      delete button.dataset.portalAnimating;
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

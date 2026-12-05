@@ -107,13 +107,16 @@ export const SkillsTimeline = () => {
     [194, -(totalItems - 1) * ROW_HEIGHT + 194]
   );
 
+  // Only touch React state when the active row actually changes; the spring
+  // emits on every frame while scrolling.
+  const activeIndexRef = useRef(0);
   useEffect(() => {
     const unsubscribe = smoothProgress.on("change", (latest) => {
-      const idx = Math.min(
-        Math.floor(latest * totalItems),
-        totalItems - 1
-      );
-      setActiveIndex(Math.max(0, idx));
+      const idx = Math.max(0, Math.min(Math.floor(latest * totalItems), totalItems - 1));
+      if (idx !== activeIndexRef.current) {
+        activeIndexRef.current = idx;
+        setActiveIndex(idx);
+      }
     });
     return () => unsubscribe();
   }, [smoothProgress, totalItems]);
@@ -328,7 +331,8 @@ export const SkillsTimeline = () => {
                       animate={{
                         opacity: isActive ? 1 : Math.max(0.12, 0.45 - Math.abs(index - activeIndex) * 0.12),
                         scale: isActive ? 1.05 : 0.94,
-                        filter: isActive ? "blur(0px)" : `blur(${Math.min(2, Math.abs(index - activeIndex) * 0.5)}px)`,
+                        // (blur filter removed: animating blur() on 26 rows forced costly repaints;
+                        // the opacity falloff above already de-emphasises distant rows)
                       }}
                       transition={{ duration: 0.25, ease: "easeOut" }}
                     >

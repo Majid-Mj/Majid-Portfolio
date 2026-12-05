@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight, MoveHorizontal } from "lucide-react";
 import Image from "next/image";
-import gsap from "gsap";
 
 interface Project {
   id: number;
@@ -202,8 +201,7 @@ export const ProjectsSection = () => {
       const settled =
         !isDraggingRef.current &&
         Math.abs(velocityRef.current) < 0.001 &&
-        Math.abs(targetRotationRef.current - rotationRef.current) < 0.001 &&
-        !gsap.isTweening(targetRotationRef);
+        Math.abs(targetRotationRef.current - rotationRef.current) < 0.001;
 
       if (settled) {
         velocityRef.current = 0;
@@ -281,13 +279,9 @@ export const ProjectsSection = () => {
   };
 
   const slideBy = (step: number) => {
-    const nextTarget = targetRotationRef.current + step;
+    // The loop's lerp eases the ring to the new target; no tween library needed.
+    targetRotationRef.current += step;
     velocityRef.current = 0;
-    gsap.to(targetRotationRef, {
-      current: nextTarget,
-      duration: 0.5,
-      ease: "power2.out",
-    });
     wake();
   };
 
